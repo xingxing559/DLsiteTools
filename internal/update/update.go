@@ -57,6 +57,9 @@ var (
 	httpDo    = defaultDo
 	tagRe     = regexp.MustCompile(`(?i)/releases/tag/([^/?#]+)`)
 	htmlTagRe = regexp.MustCompile(`(?s)<[^>]*>`)
+
+	listItemRe = regexp.MustCompile(`(?i)<li(?:\s[^>]*)?>`)
+	blockTagRe = regexp.MustCompile(`(?i)</?(?:p|br|ul|ol|li|div|h[1-6])(?:\s[^>]*)?/?>`)
 )
 
 type atomFeed struct {
@@ -253,9 +256,25 @@ func parseAtomRelease(body []byte) (latestRelease, error) {
 }
 
 func plainNotes(raw string) string {
-	text := html.UnescapeString(raw)
-	text = htmlTagRe.ReplaceAllString(text, " ")
-	return strings.Join(strings.Fields(text), " ")
+	// 源码里的换行没有意义，只按块级标签分行。
+	text := strings.Join(strings.Fields(raw), " ")
+	text = listItemRe.ReplaceAllString(text, "\n- ")
+	text = blockTagRe.ReplaceAllString(text, "\n")
+	text = htmlTagRe.ReplaceAllString(text, "")
+	text = html.UnescapeString(text)
+	var lines []string
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.Join(strings.Fields(line), " ")
+		if line == "" || line == "-" {
+			continue
+		}
+		// 分类标题前空一行。
+		if len(lines) > 0 && !strings.HasPrefix(line, "- ") && strings.HasPrefix(lines[len(lines)-1], "- ") {
+			lines = append(lines, "")
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n")
 }
 
 func statusError(prefix string, resp *http.Response) error {

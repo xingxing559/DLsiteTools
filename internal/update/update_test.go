@@ -86,6 +86,24 @@ func TestParseAtomRelease(t *testing.T) {
 	}
 }
 
+func TestPlainNotesKeepsLines(t *testing.T) {
+	cases := []struct{ name, raw, want string }{
+		{
+			"模板",
+			"<p><strong>新增</strong></p>\n<ul>\n<li>深色模式</li>\n<li>仓库地址</li>\n</ul>\n<p><strong>修复</strong></p>\n<ul>\n<li>价格 &lt;日元&gt; 改为人民币</li>\n</ul>",
+			"新增\n- 深色模式\n- 仓库地址\n\n修复\n- 价格 <日元> 改为人民币",
+		},
+		{"换行标签", "第一行<br>第二行<br/>第三行", "第一行\n第二行\n第三行"},
+		{"行内标签", `<p>see <a href="https://example.com">link</a>, <code>x</code></p>`, "see link, x"},
+		{"空内容", "", ""},
+	}
+	for _, c := range cases {
+		if got := plainNotes(c.raw); got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestReplaceExecutable(t *testing.T) {
 	dir := t.TempDir()
 	current := filepath.Join(dir, "DLsiteTools.exe")

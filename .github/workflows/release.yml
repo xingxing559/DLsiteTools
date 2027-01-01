@@ -43,4 +43,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
-        run: gh release create "${GITHUB_REF_NAME}" build/bin/DLsiteTools.exe SHA256SUMS --title "${GITHUB_REF_NAME}" --generate-notes
+        run: |
+          # checkout 可能只留下轻量标签，重新拉取才能读到标签说明。
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          NOTES_ARGS=(--generate-notes)
+          if [ "$(git cat-file -t "refs/tags/${GITHUB_REF_NAME}")" = "tag" ]; then
+            git tag -l --format='%(contents:body)' "${GITHUB_REF_NAME}" > RELEASE_NOTES.md
+            if grep -q '[^[:space:]]' RELEASE_NOTES.md; then
+              NOTES_ARGS=(--notes-file RELEASE_NOTES.md)
+            fi
+          fi
+          gh release create "${GITHUB_REF_NAME}" build/bin/DLsiteTools.exe SHA256SUMS --title "${GITHUB_REF_NAME}" "${NOTES_ARGS[@]}"
