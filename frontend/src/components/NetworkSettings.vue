@@ -231,18 +231,6 @@ watch(
 
 <style scoped>
 .overlay {
-  --bg: #f5f7fa;
-  --surface: #ffffff;
-  --surface-2: #eef2f6;
-  --border: #d7dee8;
-  --border-strong: #b7c7d8;
-  --text: #1f2933;
-  --muted: #5b6573;
-  --accent: #1a9fff;
-  --accent-hover: #1486d6;
-  --danger: #d64545;
-  --mono: "Cascadia Code", "Consolas", "Courier New", monospace;
-  --shadow: 0 8px 28px rgba(26, 35, 50, 0.16);
   position: fixed;
   inset: 0;
   z-index: 2000;

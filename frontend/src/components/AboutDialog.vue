@@ -1,5 +1,5 @@
 <script setup>
-import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
+import { BrowserOpenURL } from '../../wailsjs/runtime/runtime'
 
 defineProps({
   open: { type: Boolean, default: false },
@@ -7,23 +7,17 @@ defineProps({
   checking: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['close', 'check', 'toast'])
+const emit = defineEmits(['close', 'check'])
 
 const APP_NAME = 'DLsiteTools'
 const APP_AUTHOR = '兴兴'
-const APP_QQ = '1501083690'
+const APP_REPO = 'https://github.com/xingxing559/DLsiteTools'
 
-async function copyQQ() {
+function openRepo() {
   try {
-    await ClipboardSetText(APP_QQ)
-    emit('toast', 'QQ 已复制')
+    BrowserOpenURL(APP_REPO)
   } catch {
-    try {
-      await navigator.clipboard.writeText(APP_QQ)
-      emit('toast', 'QQ 已复制')
-    } catch {
-      emit('toast', '复制失败，请手动记下 QQ')
-    }
+    window.open(APP_REPO, '_blank', 'noopener')
   }
 }
 </script>
@@ -60,8 +54,8 @@ async function copyQQ() {
             <span class="about-value mono">{{ version || '—' }}</span>
           </div>
           <div class="about-row">
-            <span class="about-label">联系 QQ</span>
-            <button type="button" class="about-value about-copy" title="点击复制 QQ" @click="copyQQ">{{ APP_QQ }}</button>
+            <span class="about-label">仓库地址</span>
+            <button type="button" class="about-value about-link" title="在浏览器中打开仓库" @click="openRepo">{{ APP_REPO }}</button>
           </div>
         </div>
         <div class="about-actions">
@@ -86,7 +80,7 @@ async function copyQQ() {
 }
 
 .panel {
-  width: min(400px, 92vw);
+  width: min(460px, 92vw);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -127,25 +121,29 @@ async function copyQQ() {
 .about-label {
   font-size: 13px;
   color: var(--muted);
+  flex-shrink: 0;
 }
 
 .about-value {
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
+  text-align: right;
+  word-break: break-all;
 }
 
 .about-value.mono {
   font-family: var(--mono);
 }
 
-.about-copy {
+.about-link {
   padding: 0;
   cursor: pointer;
+  color: var(--accent);
 }
 
-.about-copy:hover {
-  color: var(--accent);
+.about-link:hover {
+  text-decoration: underline;
 }
 
 .about-actions {

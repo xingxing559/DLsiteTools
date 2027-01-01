@@ -18,9 +18,9 @@
 1. 在 [Releases](https://github.com/xingxing559/DLsiteTools/releases/latest) 下载 `DLsiteTools.exe`，放到可写目录后直接运行。程序使用 Microsoft Edge WebView2 运行时。
 2. 首次启动需确认年满 18 岁。确认后才会加载 DLsite 数据。默认站点是成人同人 `maniax`。
 3. 左上角选择站点，再切换 **新作**、**日历**、**预告**、**排行**、**搜索** 或 **查号**。点作品可查看详情和样张。
-4. 右上角 **代理** 可改系统代理、自定义 `http` / `socks5` 或直连。**关于** 里可以查看版本、检查更新，并复制联系 QQ。
+4. 右上角可切换深色 / 浅色，**代理** 可改系统代理、自定义 `http` / `socks5` 或直连。**关于** 里可以查看版本、仓库地址并检查更新。
 
-启动后会检查 GitHub 最新 Release。发现新版本时确认即可下载并替换当前程序。
+启动后会检查 GitHub 最新 Release。发现新版本后必须更新，更新完成前不能继续使用。
 
 ## 浏览与查询
 
@@ -41,7 +41,7 @@
 ## 联系
 
 作者：兴兴  
-QQ：1501083690
+仓库：[https://github.com/xingxing559/DLsiteTools](https://github.com/xingxing559/DLsiteTools)
 
 ## 源码构建
 

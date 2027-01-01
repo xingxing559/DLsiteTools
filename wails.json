@@ -8,12 +8,12 @@
   "frontend:dev:serverUrl": "auto",
   "author": {
     "name": "SingSing",
-    "email": "1501083690@qq.com"
+    "email": ""
   },
   "info": {
     "companyName": "SingSing",
     "productName": "DLsiteTools",
-    "productVersion": "0.1.2",
+    "productVersion": "0.1.3",
     "copyright": "Copyright © 2026 SingSing",
     "comments": "DLsite 公开商品浏览"
   }

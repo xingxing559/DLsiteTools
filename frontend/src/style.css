@@ -357,6 +357,11 @@ button.chip:hover:not(:disabled) { border-color: var(--border-strong); color: va
   line-height: 1.5;
 }
 
+[data-theme="dark"] .warn-banner {
+  border-color: #8a6230;
+  color: #f0d090;
+}
+
 .warn-banner .warn-ico {
   flex: 0 0 auto;
   margin-top: 1px;

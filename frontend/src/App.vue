@@ -6,8 +6,10 @@ import { ApplyUpdate, CheckUpdate, CurrentVersion } from '../wailsjs/go/main/App
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import AboutDialog from './components/AboutDialog.vue'
 import DlsiteView from './components/DlsiteView.vue'
+import Icon from './components/Icon.vue'
 
 const ACK_KEY = 'dlsite-tools-adult-ack'
+const THEME_KEY = 'dlsite-tools-theme'
 const AGE_TITLE = '成人内容确认'
 const AGE_MESSAGE = '该分区读取 DLsite 公开商品页（默认成人同人 maniax），仅限年满 18 岁。\n不会登录你的账号，不含已购列表。确认后才会加载。'
 
@@ -17,6 +19,16 @@ const settingsOpen = ref(false)
 const aboutOpen = ref(false)
 const appVersion = ref('')
 const updateBusy = ref(false)
+const updateChecking = ref(true)
+const forceUpdate = ref({
+  open: false,
+  current: '',
+  latest: '',
+  notes: '',
+  error: '',
+  applying: false,
+})
+const darkMode = ref(false)
 const toasts = ref([])
 const escapeTick = ref(0)
 const queryTick = ref(0)
@@ -36,13 +48,27 @@ function persistAck() {
   try { localStorage.setItem(ACK_KEY, '1') } catch { /* ignore */ }
 }
 
+function applyTheme(dark) {
+  darkMode.value = !!dark
+  if (darkMode.value) document.documentElement.setAttribute('data-theme', 'dark')
+  else document.documentElement.removeAttribute('data-theme')
+  try { localStorage.setItem(THEME_KEY, darkMode.value ? 'dark' : 'light') } catch { /* ignore */ }
+}
+
+function readTheme() {
+  try { return localStorage.getItem(THEME_KEY) === 'dark' } catch { return false }
+}
+
+function toggleTheme() {
+  applyTheme(!darkMode.value)
+}
+
 async function askAdultAck() {
   const ok = await appConfirm({ title: AGE_TITLE, message: AGE_MESSAGE })
   if (ok) {
     persistAck()
     adultAck.value = true
     adultDeclined.value = false
-    checkForUpdate({ quiet: true })
     return
   }
   adultAck.value = false
@@ -57,31 +83,49 @@ async function loadVersion() {
   }
 }
 
+function openForceUpdate(info) {
+  aboutOpen.value = false
+  settingsOpen.value = false
+  forceUpdate.value = {
+    open: true,
+    current: info?.current || appVersion.value || '',
+    latest: info?.latest || '',
+    notes: String(info?.notes || '').trim(),
+    error: '',
+    applying: false,
+  }
+}
+
+async function startForcedUpdate() {
+  if (!forceUpdate.value.open || forceUpdate.value.applying) return
+  forceUpdate.value = { ...forceUpdate.value, applying: true, error: '' }
+  try {
+    await ApplyUpdate()
+  } catch (e) {
+    forceUpdate.value = {
+      ...forceUpdate.value,
+      applying: false,
+      error: e?.message || String(e) || '更新失败',
+    }
+  }
+}
+
 async function checkForUpdate(opts = {}) {
   const quiet = !!opts.quiet
-  if (updateBusy.value) return
+  if (updateBusy.value || forceUpdate.value.open) return forceUpdate.value.open
   updateBusy.value = true
   try {
     const info = await CheckUpdate()
     if (info?.current) appVersion.value = info.current
     if (!info?.available) {
       if (!quiet) showToast(info?.latest ? `当前已是最新版本 ${info.current || info.latest}` : '当前已是最新版本')
-      return
+      return false
     }
-    const notes = String(info.notes || '').trim()
-    const message = notes
-      ? `发现新版本 ${info.latest}，当前版本 ${info.current}。\n\n${notes}\n\n是否立即更新并重新启动？`
-      : `发现新版本 ${info.latest}，当前版本 ${info.current}。是否立即更新并重新启动？`
-    const ok = await appConfirm({ title: '发现新版本', message })
-    if (!ok) return
-    showToast('正在下载更新…')
-    try {
-      await ApplyUpdate()
-    } catch (e) {
-      showToast(e?.message || String(e) || '更新失败')
-    }
+    openForceUpdate(info)
+    return true
   } catch (e) {
     if (!quiet) showToast(e?.message || String(e) || '检查更新失败')
+    return false
   } finally {
     updateBusy.value = false
   }
@@ -121,6 +165,7 @@ function focusSearch() {
 
 function onKeydown(e) {
   if (e.key === 'Escape') {
+    if (forceUpdate.value.open) return
     if (confirmState.value.open) { settleConfirm(false); return }
     if (aboutOpen.value) { aboutOpen.value = false; return }
     if (settingsOpen.value) { settingsOpen.value = false; return }
@@ -135,12 +180,15 @@ function onKeydown(e) {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  applyTheme(readTheme())
   adultAck.value = readAck()
-  loadVersion()
-  if (!adultAck.value) askAdultAck()
-  else checkForUpdate({ quiet: true })
+  await loadVersion()
   window.addEventListener('keydown', onKeydown)
+  const blocked = await checkForUpdate({ quiet: true })
+  updateChecking.value = false
+  if (blocked) return
+  if (!adultAck.value) askAdultAck()
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
@@ -155,14 +203,28 @@ onUnmounted(() => {
         <p class="status">无需登录 · 数据仅本地查询 · 作者 兴兴</p>
       </div>
       <div class="header-actions">
-        <button type="button" class="btn sm" @click="aboutOpen = true">关于</button>
+        <button
+          type="button"
+          class="btn sm theme-btn"
+          :title="darkMode ? '切换到浅色模式' : '切换到深色模式'"
+          :aria-label="darkMode ? '切换到浅色模式' : '切换到深色模式'"
+          @click="toggleTheme"
+        >
+          <Icon :name="darkMode ? 'sun' : 'moon'" :size="14" />
+          <span>{{ darkMode ? '浅色' : '深色' }}</span>
+        </button>
         <button type="button" class="btn sm" @click="settingsOpen = true">代理</button>
+        <button type="button" class="btn sm" @click="aboutOpen = true">关于</button>
       </div>
     </header>
 
     <main class="app-main">
-      <DlsiteView v-if="adultAck" @toast="showToast" />
-      <section v-else class="age-gate">
+      <section v-if="updateChecking" class="age-gate">
+        <h2>正在检查更新</h2>
+        <p>发现新版本后需要先更新，才能继续使用。</p>
+      </section>
+      <DlsiteView v-else-if="adultAck && !forceUpdate.open" @toast="showToast" />
+      <section v-else-if="!forceUpdate.open" class="age-gate">
         <h2>成人内容确认</h2>
         <p>该分区读取 DLsite 公开商品页（默认成人同人 maniax），仅限年满 18 岁。</p>
         <p>不会登录你的账号，不含已购列表。确认后才会加载。</p>
@@ -177,7 +239,6 @@ onUnmounted(() => {
       :checking="updateBusy"
       @close="aboutOpen = false"
       @check="checkForUpdate()"
-      @toast="showToast"
     />
     <component
       :is="NetworkSettings"
@@ -208,6 +269,20 @@ onUnmounted(() => {
       @confirm="settleConfirm(true)"
       @cancel="settleConfirm(false)"
     />
+
+    <Teleport to="body">
+      <div v-if="forceUpdate.open" class="force-overlay">
+        <div class="force-card" role="dialog" aria-modal="true" aria-labelledby="force-update-title">
+          <h2 id="force-update-title">必须更新</h2>
+          <p>发现新版本 {{ forceUpdate.latest }}，当前版本 {{ forceUpdate.current || '—' }}。更新完成前不能继续使用。</p>
+          <p v-if="forceUpdate.notes" class="force-notes">{{ forceUpdate.notes }}</p>
+          <p v-if="forceUpdate.error" class="force-error">{{ forceUpdate.error }}</p>
+          <button type="button" class="btn primary" :disabled="forceUpdate.applying" @click="startForcedUpdate">
+            {{ forceUpdate.applying ? '正在更新…' : (forceUpdate.error ? '重试更新' : '立即更新') }}
+          </button>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -255,6 +330,10 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.theme-btn {
+  min-width: 64px;
 }
 
 .app-main {
@@ -331,5 +410,53 @@ onUnmounted(() => {
   font-size: 13px;
   box-shadow: var(--shadow);
   max-width: 360px;
+}
+
+.force-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(10, 14, 22, 0.62);
+}
+
+.force-card {
+  width: min(440px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 20px 18px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.force-card h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.force-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+.force-notes {
+  white-space: pre-wrap;
+}
+
+.force-error {
+  color: var(--danger) !important;
+}
+
+.force-card .btn {
+  align-self: flex-end;
+  margin-top: 6px;
 }
 </style>
