@@ -25,5 +25,5 @@ export function clampTimeoutSec(value) {
   let timeout = Number(value) || 20
   if (timeout < 10) timeout = 10
   if (timeout > 60) timeout = 60
-  return timeout
+  return Math.round(timeout)
 }

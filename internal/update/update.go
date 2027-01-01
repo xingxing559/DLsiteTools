@@ -140,10 +140,17 @@ func Apply(ctx context.Context) error {
 			return fmt.Errorf("更新包校验失败")
 		}
 	}
+	return replaceAndRestart(exe, tmp, restart)
+}
+
+func replaceAndRestart(exe, tmp string, start func(string) error) error {
 	if err := replaceExecutable(exe, tmp); err != nil {
 		return err
 	}
-	return restart(exe)
+	if err := start(exe); err != nil {
+		return restoreExecutable(exe, err)
+	}
+	return nil
 }
 
 // Cleanup 删除上次更新留下的旧程序。
@@ -388,15 +395,27 @@ func currentExecutable() (string, error) {
 
 func replaceExecutable(current, downloaded string) error {
 	old := current + ".old"
-	_ = os.Remove(old)
+	// 回滚失败后，重试不能覆盖唯一的旧版本。
+	if _, err := os.Lstat(old); err == nil {
+		return fmt.Errorf("上次更新的备份仍在 %s，请先确认程序版本再重试", old)
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("无法检查旧版本: %w", err)
+	}
 	if err := os.Rename(current, old); err != nil {
 		return fmt.Errorf("无法替换当前程序: %w", err)
 	}
 	if err := copyFile(downloaded, current); err != nil {
-		_ = os.Rename(old, current)
-		return fmt.Errorf("无法写入新程序: %w", err)
+		return restoreExecutable(current, fmt.Errorf("无法写入新程序: %w", err))
 	}
 	return nil
+}
+
+func restoreExecutable(current string, cause error) error {
+	old := current + ".old"
+	if err := os.Rename(old, current); err != nil {
+		return fmt.Errorf("%w；自动恢复失败，请检查备份 %s: %w", cause, old, err)
+	}
+	return fmt.Errorf("%w；已恢复旧版本", cause)
 }
 
 func copyFile(src, dest string) error {

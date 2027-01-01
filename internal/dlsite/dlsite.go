@@ -70,6 +70,7 @@ func normalizeDlsiteQuery(q models.DlsiteListQuery) models.DlsiteListQuery {
 	q.Order = dlsiteOrder(q.Order)
 	q.Term = strings.TrimSpace(q.Term)
 	if q.Kind == "ranking" {
+		q.Page = 1
 		q.Term = dlsiteRankTerm(q.Term)
 		q.Order = ""
 	}
@@ -122,6 +123,10 @@ func dlsiteCacheWarning(expired bool) string {
 }
 
 func stampDlsiteList(r models.DlsiteListResult, at time.Time, fromCache bool) models.DlsiteListResult {
+	// 旧缓存可能根据作品数推断出了不存在的排行榜下一页。
+	if r.Kind == "ranking" {
+		r.Page, r.Pages = 1, 1
+	}
 	r.FromCache = fromCache
 	r.CacheExpired = time.Since(at) > dlsiteListTTL
 	r.CachedAt = at.UTC().Format(time.RFC3339)
@@ -240,10 +245,9 @@ func (c *Client) fetchDlsiteList(q models.DlsiteListQuery) (models.DlsiteListRes
 			}
 		}
 	}
-	offset := (q.Page - 1) * len(items)
 	if q.Kind == "ranking" {
 		for i := range items {
-			items[i].Rank = offset + i + 1
+			items[i].Rank = i + 1
 		}
 	}
 	if items == nil {
@@ -463,7 +467,7 @@ func loadDlsiteListCache(q models.DlsiteListQuery) (models.DlsiteListResult, tim
 func cloneDlsiteListResult(r models.DlsiteListResult) models.DlsiteListResult {
 	out := r
 	if r.Items != nil {
-		out.Items = append([]models.DlsiteItem(nil), r.Items...)
+		out.Items = append([]models.DlsiteItem{}, r.Items...)
 	}
 	if r.Days != nil {
 		out.Days = append([]models.DlsiteCalDay(nil), r.Days...)

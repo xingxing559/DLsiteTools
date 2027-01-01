@@ -30,4 +30,7 @@ test('超时限制在 10 到 60 秒，默认 20', () => {
   assert.equal(clampTimeoutSec(5), 10)
   assert.equal(clampTimeoutSec(90), 60)
   assert.equal(clampTimeoutSec(25), 25)
+  assert.equal(clampTimeoutSec(10.4), 10)
+  assert.equal(clampTimeoutSec(10.5), 11)
+  assert.equal(clampTimeoutSec(59.99), 60)
 })
