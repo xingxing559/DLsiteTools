@@ -89,6 +89,24 @@ func TestMergeDlsiteAjax(t *testing.T) {
 	}
 }
 
+func TestMergeDlsiteAjaxCNYPrice(t *testing.T) {
+	raw := json.RawMessage(`{
+		"work_name": "标题",
+		"price": 1980,
+		"official_price": 2200,
+		"discount_rate": 10,
+		"is_sale": true,
+		"currency_price": {"JPY": 1980, "CNY": 81.18979960881279},
+		"currency_official_price": {"JPY": 2200, "CNY": 90.21088845423643},
+		"locale_price": {"zh_CN": 81.19},
+		"locale_official_price": {"zh_CN": 90.21}
+	}`)
+	got := mergeDlsiteAjax(models.DlsiteItem{WorkNo: "RJ01477406"}, raw)
+	if got.Price != "81.19 RMB" || got.Original != "90.21 RMB" || got.Discount != "-10%" {
+		t.Fatalf("cny price: %+v", got)
+	}
+}
+
 func TestDlsiteCalendarURL(t *testing.T) {
 	got := dlsiteListURL(models.DlsiteListQuery{
 		Kind: "calendar", Site: "maniax", Date: "2027-01-01", Category: "game",

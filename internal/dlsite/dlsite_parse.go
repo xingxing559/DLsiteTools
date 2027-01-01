@@ -734,6 +734,24 @@ func dlsiteCurrencyCNY(raw string) float64 {
 	return m["CNY"]
 }
 
+func dlsiteAjaxCNY(currencyRaw, localeRaw json.RawMessage) float64 {
+	if v := dlsiteJSONMapFloat(currencyRaw, "CNY"); v > 0 {
+		return v
+	}
+	return dlsiteJSONMapFloat(localeRaw, "zh_CN")
+}
+
+func dlsiteJSONMapFloat(raw json.RawMessage, key string) float64 {
+	if len(raw) == 0 {
+		return 0
+	}
+	var m map[string]float64
+	if json.Unmarshal(raw, &m) != nil {
+		return 0
+	}
+	return m[key]
+}
+
 func dlsiteFormatCNY(v float64) string {
 	if v <= 0 {
 		return ""
@@ -931,9 +949,18 @@ func mergeDlsiteAjax(item models.DlsiteItem, raw json.RawMessage) models.DlsiteI
 	}
 	price := dlsiteJSONInt(get("price"))
 	official := dlsiteJSONInt(get("official_price"))
-	item.Price = dlsiteFormatJPY(price)
-	if official > price && price > 0 {
-		item.Original = dlsiteFormatJPY(official)
+	cny := dlsiteAjaxCNY(get("currency_price"), get("locale_price"))
+	origCNY := dlsiteAjaxCNY(get("currency_official_price"), get("locale_official_price"))
+	if cny > 0 {
+		item.Price = dlsiteFormatCNY(cny)
+		if origCNY > cny {
+			item.Original = dlsiteFormatCNY(origCNY)
+		}
+	} else {
+		item.Price = dlsiteFormatJPY(price)
+		if official > price && price > 0 {
+			item.Original = dlsiteFormatJPY(official)
+		}
 	}
 	disc := dlsiteJSONInt(get("discount_rate"))
 	if disc > 0 {
