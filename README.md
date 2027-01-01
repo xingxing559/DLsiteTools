@@ -13,6 +13,32 @@
   <a href="https://github.com/xingxing559/DLsiteTools/issues">反馈问题</a>
 </p>
 
+## 界面预览
+
+**排行**：按日榜、周榜、月榜、总榜浏览作品，卡片显示封面、折扣、评分、社团、番号和价格。
+
+![排行榜](docs/images/screenshot-ranking.png)
+
+**日历**：选择日期查看当天发售的作品，月历上会标出有发售作品的日期。
+
+![发售日历](docs/images/screenshot-calendar.png)
+
+**搜索**：输入关键词搜索作品，可切换排序方式。
+
+![搜索结果](docs/images/screenshot-search.png)
+
+**作品详情**：点击作品查看介绍、标签、样张、价格和发售信息，可复制链接或前往 DLsite 页面。
+
+![作品详情](docs/images/screenshot-detail.png)
+
+**网络设置**：在右上角 **代理** 中选择系统代理、自定义代理或直连，并设置请求超时、测试连接。
+
+![网络设置](docs/images/screenshot-network-settings.png)
+
+**深色模式**：右上角可在浅色和深色之间切换。
+
+![深色模式排行榜](docs/images/screenshot-ranking-dark.png)
+
 ## 快速上手
 
 1. 在 [Releases](https://github.com/xingxing559/DLsiteTools/releases/latest) 下载 `DLsiteTools.exe`，放到可写目录后直接运行。程序使用 Microsoft Edge WebView2 运行时。
