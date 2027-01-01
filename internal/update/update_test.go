@@ -2,11 +2,11 @@ package update
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"DLsiteTools/internal/version"
@@ -43,15 +43,15 @@ func TestCheckDetectsNewerRelease(t *testing.T) {
 	version.Version = "0.1.0"
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(latestRelease{
-			TagName: "v0.1.1",
-			HTMLURL: "https://example.test/release",
-			Body:    "fixes",
-			Assets: []releaseAsset{{
-				Name:               assetName,
-				BrowserDownloadURL: "https://example.test/DLsiteTools.exe",
-			}},
-		})
+		w.Header().Set("Content-Type", "application/atom+xml")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <link rel="alternate" type="text/html" href="https://github.com/xingxing559/DLsiteTools/releases/tag/v0.1.1"/>
+    <title>v0.1.1</title>
+    <content type="html">&lt;p&gt;fixes&lt;/p&gt;</content>
+  </entry>
+</feed>`))
 	}))
 	t.Cleanup(srv.Close)
 	latestURL = srv.URL
@@ -63,6 +63,26 @@ func TestCheckDetectsNewerRelease(t *testing.T) {
 	}
 	if !info.Available || info.Latest != "0.1.1" || info.Current != "0.1.0" {
 		t.Fatalf("unexpected info: %+v", info)
+	}
+}
+
+func TestParseAtomRelease(t *testing.T) {
+	rel, err := parseAtomRelease([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <link rel="alternate" type="text/html" href="https://github.com/xingxing559/DLsiteTools/releases/tag/v0.1.1"/>
+    <title>v0.1.1</title>
+    <content type="html">&lt;p&gt;fixes&lt;/p&gt;</content>
+  </entry>
+</feed>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel.TagName != "v0.1.1" || rel.Body != "fixes" {
+		t.Fatalf("unexpected release: %+v", rel)
+	}
+	if len(rel.Assets) != 2 || !strings.HasSuffix(rel.Assets[0].BrowserDownloadURL, "/v0.1.1/DLsiteTools.exe") {
+		t.Fatalf("unexpected assets: %+v", rel.Assets)
 	}
 }
 

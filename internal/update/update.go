@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/xml"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -23,7 +25,8 @@ const (
 	repoName      = "DLsiteTools"
 	assetName     = "DLsiteTools.exe"
 	checksumName  = "SHA256SUMS"
-	latestAPI     = "https://api.github.com/repos/" + repoOwner + "/" + repoName + "/releases/latest"
+	latestFeed    = "https://github.com/" + repoOwner + "/" + repoName + "/releases.atom"
+	downloadBase  = "https://github.com/" + repoOwner + "/" + repoName + "/releases/download/"
 	downloadLimit = 80 << 20
 )
 
@@ -50,9 +53,25 @@ type latestRelease struct {
 }
 
 var (
-	latestURL = latestAPI
+	latestURL = latestFeed
 	httpDo    = defaultDo
+	tagRe     = regexp.MustCompile(`(?i)/releases/tag/([^/?#]+)`)
+	htmlTagRe = regexp.MustCompile(`(?s)<[^>]*>`)
 )
+
+type atomFeed struct {
+	Entries []atomEntry `xml:"entry"`
+}
+
+type atomEntry struct {
+	Title   string   `xml:"title"`
+	Link    atomLink `xml:"link"`
+	Content string   `xml:"content"`
+}
+
+type atomLink struct {
+	Href string `xml:"href,attr"`
+}
 
 func defaultDo(req *http.Request) (*http.Response, error) {
 	return httpx.DoTimeout(req, 2*time.Minute)
@@ -185,7 +204,7 @@ func fetchLatest(ctx context.Context) (latestRelease, error) {
 	if err != nil {
 		return rel, err
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Accept", "application/atom+xml, application/xml, text/xml")
 	req.Header.Set("User-Agent", "DLsiteTools/"+version.Current())
 	resp, err := httpDo(req)
 	if err != nil {
@@ -193,15 +212,57 @@ func fetchLatest(ctx context.Context) (latestRelease, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return rel, fmt.Errorf("检查更新失败: HTTP %d", resp.StatusCode)
+		return rel, statusError("检查更新失败", resp)
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&rel); err != nil {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
 		return rel, fmt.Errorf("检查更新失败: %w", err)
 	}
-	if strings.TrimSpace(rel.TagName) == "" {
-		return rel, fmt.Errorf("检查更新失败: 没有版本号")
+	rel, err = parseAtomRelease(body)
+	if err != nil {
+		return rel, err
 	}
 	return rel, nil
+}
+
+func parseAtomRelease(body []byte) (latestRelease, error) {
+	var feed atomFeed
+	var rel latestRelease
+	if err := xml.Unmarshal(body, &feed); err != nil {
+		return rel, fmt.Errorf("检查更新失败: %w", err)
+	}
+	if len(feed.Entries) == 0 {
+		return rel, fmt.Errorf("检查更新失败: 没有版本号")
+	}
+	entry := feed.Entries[0]
+	tag := strings.TrimSpace(entry.Title)
+	if m := tagRe.FindStringSubmatch(entry.Link.Href); len(m) == 2 {
+		tag = m[1]
+	}
+	if tag == "" {
+		return rel, fmt.Errorf("检查更新失败: 没有版本号")
+	}
+	rel.TagName = tag
+	rel.HTMLURL = entry.Link.Href
+	rel.Body = plainNotes(entry.Content)
+	rel.Assets = []releaseAsset{
+		{Name: assetName, BrowserDownloadURL: downloadBase + tag + "/" + assetName},
+		{Name: checksumName, BrowserDownloadURL: downloadBase + tag + "/" + checksumName},
+	}
+	return rel, nil
+}
+
+func plainNotes(raw string) string {
+	text := html.UnescapeString(raw)
+	text = htmlTagRe.ReplaceAllString(text, " ")
+	return strings.Join(strings.Fields(text), " ")
+}
+
+func statusError(prefix string, resp *http.Response) error {
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+		return fmt.Errorf("%s: GitHub 访问受限，请稍后再试", prefix)
+	}
+	return fmt.Errorf("%s: HTTP %d", prefix, resp.StatusCode)
 }
 
 func findAsset(assets []releaseAsset, name string) (releaseAsset, bool) {
@@ -226,7 +287,7 @@ func downloadFile(ctx context.Context, rawURL, dest string) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("下载更新失败: HTTP %d", resp.StatusCode)
+		return statusError("下载更新失败", resp)
 	}
 	f, err := os.Create(dest)
 	if err != nil {
@@ -255,7 +316,7 @@ func fetchChecksum(ctx context.Context, rawURL, name string) (string, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("下载校验文件失败: HTTP %d", resp.StatusCode)
+		return "", statusError("下载校验文件失败", resp)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	if err != nil {

@@ -177,6 +177,7 @@ onUnmounted(() => {
       :checking="updateBusy"
       @close="aboutOpen = false"
       @check="checkForUpdate()"
+      @toast="showToast"
     />
     <component
       :is="NetworkSettings"

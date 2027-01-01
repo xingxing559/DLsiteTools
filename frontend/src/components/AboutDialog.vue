@@ -1,14 +1,31 @@
 <script setup>
+import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
+
 defineProps({
   open: { type: Boolean, default: false },
   version: { type: String, default: '' },
   checking: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['close', 'check'])
+const emit = defineEmits(['close', 'check', 'toast'])
 
 const APP_NAME = 'DLsiteTools'
 const APP_AUTHOR = '兴兴'
+const APP_QQ = '1501083690'
+
+async function copyQQ() {
+  try {
+    await ClipboardSetText(APP_QQ)
+    emit('toast', 'QQ 已复制')
+  } catch {
+    try {
+      await navigator.clipboard.writeText(APP_QQ)
+      emit('toast', 'QQ 已复制')
+    } catch {
+      emit('toast', '复制失败，请手动记下 QQ')
+    }
+  }
+}
 </script>
 
 <template>
@@ -41,6 +58,10 @@ const APP_AUTHOR = '兴兴'
           <div class="about-row">
             <span class="about-label">版本</span>
             <span class="about-value mono">{{ version || '—' }}</span>
+          </div>
+          <div class="about-row">
+            <span class="about-label">联系 QQ</span>
+            <button type="button" class="about-value about-copy" title="点击复制 QQ" @click="copyQQ">{{ APP_QQ }}</button>
           </div>
         </div>
         <div class="about-actions">
@@ -116,6 +137,15 @@ const APP_AUTHOR = '兴兴'
 
 .about-value.mono {
   font-family: var(--mono);
+}
+
+.about-copy {
+  padding: 0;
+  cursor: pointer;
+}
+
+.about-copy:hover {
+  color: var(--accent);
 }
 
 .about-actions {

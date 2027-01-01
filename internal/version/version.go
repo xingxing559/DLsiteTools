@@ -3,7 +3,7 @@ package version
 import "strings"
 
 // Version 是当前程序版本。发布构建会用 tag 覆盖这个值。
-var Version = "0.1.1"
+var Version = "0.1.2"
 
 // Current 返回去掉 v 前缀后的版本号。
 func Current() string {
