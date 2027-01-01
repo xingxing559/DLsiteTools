@@ -78,7 +78,7 @@ func normalizeDlsiteQuery(q models.DlsiteListQuery) models.DlsiteListQuery {
 		q.Term = ""
 		q.Order = ""
 		q.Date = ""
-		q.Category = ""
+		q.Category = "game"
 	}
 	if q.Kind == "calendar" {
 		q.Term = ""
@@ -104,7 +104,7 @@ func normalizeDlsiteQuery(q models.DlsiteListQuery) models.DlsiteListQuery {
 			q.Date = dlsiteAnnounceDate(q.Date)
 			q.Season = ""
 		}
-	} else {
+	} else if q.Kind != "new" {
 		q.Date = ""
 		q.Category = ""
 	}

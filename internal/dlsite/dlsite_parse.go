@@ -281,10 +281,11 @@ func dlsiteListURL(q models.DlsiteListQuery) string {
 	case "announce":
 		return dlsiteAnnounceListURL(q)
 	default:
-		if page <= 1 {
-			return fmt.Sprintf("%s/%s/new", dlsiteOrigin, site)
+		u := fmt.Sprintf("%s/%s/new/=/work_type_category/game", dlsiteOrigin, site)
+		if page > 1 {
+			u += fmt.Sprintf("/page/%d", page)
 		}
-		return fmt.Sprintf("%s/%s/new/=/page/%d", dlsiteOrigin, site, page)
+		return u
 	}
 }
 

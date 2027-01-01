@@ -120,8 +120,12 @@ func TestDlsiteCalendarURL(t *testing.T) {
 		t.Fatalf("all categories should omit filter: %s", all)
 	}
 	news := dlsiteListURL(models.DlsiteListQuery{Kind: "new", Site: "maniax", Page: 1})
-	if news != "https://www.dlsite.com/maniax/new" {
+	if news != "https://www.dlsite.com/maniax/new/=/work_type_category/game" {
 		t.Fatalf("new url=%s", news)
+	}
+	newsPage := dlsiteListURL(models.DlsiteListQuery{Kind: "new", Site: "maniax", Page: 2})
+	if newsPage != "https://www.dlsite.com/maniax/new/=/work_type_category/game/page/2" {
+		t.Fatalf("new page url=%s", newsPage)
 	}
 	latest := dlsiteListURL(models.DlsiteListQuery{Kind: "announce", Site: "maniax"})
 	if latest != "https://www.dlsite.com/maniax/announce/list/day" {
