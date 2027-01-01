@@ -14,3 +14,7 @@ frontend/package.json.md5
 
 # Logs
 *.log
+
+# Local-only release skill
+.cursor/skills/release-tag/
+.grok/skills/release-tag/
