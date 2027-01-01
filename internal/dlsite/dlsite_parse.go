@@ -991,14 +991,14 @@ func mergeDlsiteAjax(item models.DlsiteItem, raw json.RawMessage) models.DlsiteI
 }
 
 func dlsiteGuessPages(kind string, page, count, parsed int) int {
+	// 排行地址只区分周期，没有页码参数。
+	if kind == "ranking" {
+		return 1
+	}
 	if parsed > page {
 		return parsed
 	}
-	full := 30
-	if kind == "ranking" {
-		full = 100
-	}
-	if count >= full {
+	if count >= 30 {
 		return page + 1
 	}
 	if page < 1 {

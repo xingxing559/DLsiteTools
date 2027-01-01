@@ -46,11 +46,28 @@ func TestSearchFallback(t *testing.T) {
 				}
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
 			})
+			// 各用例复用同一个查询键，必须等待本次异步写入完成再填充下一份缓存。
+			written := make(chan struct{}, 1)
+			SetDlsiteProgress(func(stage string, current, total int, message string) {
+				if stage == "cache" && current == 1 {
+					written <- struct{}{}
+				}
+			})
+			defer SetDlsiteProgress(nil)
 			got, err := NewClient().GetDlsiteList(q)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if tc.wantEmpty {
+				select {
+				case <-written:
+				case <-time.After(2 * time.Second):
+					t.Fatal("cache write did not finish")
+				}
+				saved, _, ok := loadDlsiteListCache(q)
+				if !ok || saved.Items == nil || len(saved.Items) != 0 {
+					t.Fatalf("expected cached empty array, got %#v", saved.Items)
+				}
 				if got.FromCache || got.Items == nil || len(got.Items) > 0 || got.Pages != 1 || got.Warning != "" {
 					t.Errorf("expected empty, got items=%d cache=%v warning=%q", len(got.Items), got.FromCache, got.Warning)
 				}
