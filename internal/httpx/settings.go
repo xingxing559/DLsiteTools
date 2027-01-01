@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -145,7 +146,7 @@ func ValidateProxyURL(raw string) error {
 		return fmt.Errorf("请填写代理地址")
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.Scheme == "" {
+	if err != nil || u.Hostname() == "" || u.Scheme == "" {
 		return fmt.Errorf("代理地址格式无效，示例 http://127.0.0.1:7890")
 	}
 	switch strings.ToLower(u.Scheme) {
@@ -153,8 +154,11 @@ func ValidateProxyURL(raw string) error {
 	default:
 		return fmt.Errorf("仅支持 http / https / socks5 代理")
 	}
-	if u.Port() == "" && !strings.Contains(u.Host, ":") {
+	if u.Port() == "" {
 		return fmt.Errorf("代理地址请包含端口，示例 socks5://127.0.0.1:7890")
+	}
+	if port, err := strconv.ParseUint(u.Port(), 10, 16); err != nil || port == 0 {
+		return fmt.Errorf("代理端口范围为 1–65535")
 	}
 	return nil
 }

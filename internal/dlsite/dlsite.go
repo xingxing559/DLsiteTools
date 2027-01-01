@@ -114,6 +114,13 @@ func normalizeDlsiteQuery(q models.DlsiteListQuery) models.DlsiteListQuery {
 	return q
 }
 
+func dlsiteCacheWarning(expired bool) string {
+	if expired {
+		return "获取失败，已显示过期缓存"
+	}
+	return "获取失败，已显示缓存"
+}
+
 func stampDlsiteList(r models.DlsiteListResult, at time.Time, fromCache bool) models.DlsiteListResult {
 	r.FromCache = fromCache
 	r.CacheExpired = time.Since(at) > dlsiteListTTL
@@ -146,7 +153,7 @@ func (c *Client) GetDlsiteList(q models.DlsiteListQuery) (models.DlsiteListResul
 		cached, at, ok := loadDlsiteListCache(q)
 		if ok {
 			out := stampDlsiteList(cached, at, true)
-			out.Warning = "网络不可用，已显示过期缓存"
+			out.Warning = dlsiteCacheWarning(out.CacheExpired)
 			return out, nil
 		}
 		return models.DlsiteListResult{}, ErrDlsiteUnavailable
@@ -198,6 +205,9 @@ func (c *Client) fetchDlsiteList(q models.DlsiteListQuery) (models.DlsiteListRes
 			return models.DlsiteListResult{}, noteParseMiss("DLsite", body, errDlsiteEmpty)
 		}
 	} else {
+		if q.Kind == "search" && dlsiteEmptySearchRe.MatchString(htmlBody) {
+			return emptySearchResult(q, now), nil
+		}
 		items = parseDlsiteListHTML(htmlBody, q.Site)
 		if len(items) == 0 && q.Kind == "search" {
 			noteDlsiteProgress("html", 0, 0, "正在拉取页面…")
@@ -207,6 +217,9 @@ func (c *Client) fetchDlsiteList(q models.DlsiteListQuery) (models.DlsiteListRes
 			}
 			noteDlsiteProgress("parse", 0, 0, "正在解析作品…")
 			htmlBody = string(body)
+			if dlsiteEmptySearchRe.MatchString(htmlBody) {
+				return emptySearchResult(q, now), nil
+			}
 			items = parseDlsiteListHTML(htmlBody, q.Site)
 		}
 		if len(items) == 0 {
@@ -278,6 +291,13 @@ func (c *Client) fetchDlsiteList(q models.DlsiteListQuery) (models.DlsiteListRes
 		}
 	}
 	return out, nil
+}
+
+func emptySearchResult(q models.DlsiteListQuery, now string) models.DlsiteListResult {
+	return models.DlsiteListResult{
+		Kind: q.Kind, Site: q.Site, Term: q.Term, Order: q.Order,
+		Page: q.Page, Pages: q.Page, Items: []models.DlsiteItem{}, CachedAt: now,
+	}
 }
 
 func dlsiteHasNames(items []models.DlsiteItem) bool {
@@ -430,7 +450,7 @@ func loadDlsiteListCache(q models.DlsiteListQuery) (models.DlsiteListResult, tim
 	if !ok {
 		return models.DlsiteListResult{}, time.Time{}, false
 	}
-	if len(rec.Result.Items) == 0 && q.Kind != "calendar" && q.Kind != "announce" {
+	if len(rec.Result.Items) == 0 && q.Kind != "calendar" && q.Kind != "announce" && q.Kind != "search" {
 		return models.DlsiteListResult{}, time.Time{}, false
 	}
 	at, ok := browseAge(rec.At)

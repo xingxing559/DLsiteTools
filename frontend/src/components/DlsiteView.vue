@@ -244,6 +244,10 @@ function closeDetail() {
   closePreview()
 }
 function switchKind(id) {
+  listSeq.value += 1
+  loading.value = false
+  moreBusy.value = false
+  loadStatus.value = ''
   kind.value = id
   result.value = null
   error.value = ''
@@ -294,6 +298,11 @@ function mergeList(prev, data) {
 async function enterList(nextKind, page, append) {
   if (nextKind) kind.value = nextKind
   const q = queryOf(page)
+  // 翻页属于已提交的搜索，输入框和排序仍可能处于编辑中。
+  if (append && q.kind === 'search' && result.value) {
+    q.term = result.value.term
+    q.order = result.value.order
+  }
   if (q.kind === 'search' && !q.term) {
     emit('toast', '请输入搜索关键词')
     return
@@ -347,12 +356,9 @@ const { sentinel } = useInfiniteScroll(loadNextPage, { hasMore, busy: moreBusy, 
 
 async function changeSite(id) {
   site.value = id
-  if (kind.value === 'search' && !keyword.value.trim()) {
-    result.value = null
-    return
-  }
-  if (kind.value === 'lookup' && !lookup.value.trim()) {
-    result.value = null
+  if ((kind.value === 'search' && !keyword.value.trim()) ||
+      (kind.value === 'lookup' && !lookup.value.trim())) {
+    switchKind(kind.value)
     return
   }
   await enterList(kind.value, 1, false)
@@ -687,7 +693,7 @@ onUnmounted(() => {
                 type="button"
                 class="search-clear-btn"
                 aria-label="清空搜索"
-                @click="keyword = ''; enterList('search', 1, false)"
+                @click="keyword = ''; switchKind('search')"
               >
                 <Icon name="x" :size="12" />
               </button>
@@ -707,7 +713,7 @@ onUnmounted(() => {
                 type="button"
                 class="search-clear-btn"
                 aria-label="清空"
-                @click="lookup = ''"
+                @click="lookup = ''; switchKind('lookup')"
               >
                 <Icon name="x" :size="12" />
               </button>
