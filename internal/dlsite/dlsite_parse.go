@@ -19,6 +19,7 @@ const (
 )
 
 var (
+	dlsiteEmptySearchRe      = regexp.MustCompile(`(?i)<div\b[^>]*\bid=["']search_result_list["'][^>]*>\s*<div\b[^>]*\bclass=["']work_not_found["']`)
 	dlsiteWorkNoRe           = regexp.MustCompile(`(?i)\b((?:RJ|RE|VJ|VE|BJ)\d{6,})\b`)
 	dlsiteProductIDRe        = regexp.MustCompile(`(?i)(?:product_id/|product_id=|data-list_item_product_id="|data-product[_-]?id="|workno=)((?:RJ|RE|VJ|VE|BJ)\d{6,})`)
 	dlsiteWorkLinkRe         = regexp.MustCompile(`(?i)product_id/((?:RJ|RE|VJ|VE|BJ)\d{6,})\.html`)

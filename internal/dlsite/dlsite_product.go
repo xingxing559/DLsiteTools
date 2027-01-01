@@ -53,7 +53,7 @@ func (c *Client) GetDlsiteProduct(workno string) (models.DlsiteProductResult, er
 	if err != nil {
 		if has {
 			out := stampDlsiteProduct(cached, at, true)
-			out.Warning = "网络不可用，已显示过期缓存"
+			out.Warning = dlsiteCacheWarning(out.CacheExpired)
 			return out, nil
 		}
 		return models.DlsiteProductResult{}, ErrDlsiteUnavailable
